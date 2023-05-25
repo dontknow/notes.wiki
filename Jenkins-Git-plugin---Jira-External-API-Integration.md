@@ -1,5 +1,3 @@
-# Welcome to the notes wiki!
-
 ### Reading GIT_TAG variable
 To read the Git tag in Jenkins using the Git plugin, you can use the `GIT_BRANCH` environment variable. The `GIT_BRANCH` variable contains the Git branch or tag that triggered the build.
 
