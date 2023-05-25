@@ -249,7 +249,7 @@ By populating the `pipelines` array with the necessary pipeline configurations, 
 Please ensure that you update the placeholders (`'https://your_jira_url'`, `'your_jira_username'`, `'your_jira_api_token'`, etc.) with your actual information and adjust the script according to your specific requirements for each pipeline.
 
 
-### Nightly and on commit builds
+### Nightly builds and on commit builds
 To configure the script to run on commit with the commit hash and also nightly at 10 PM using the Jira API Git tag, along with fixed flags for build, test, scan, deploy, etc., you can modify the Jenkins Pipeline script accordingly. Here's an updated example:
 
 ```groovy
