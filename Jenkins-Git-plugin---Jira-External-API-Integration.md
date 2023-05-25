@@ -352,3 +352,108 @@ In this example, the Jenkins Pipeline is configured with two triggers:
 1. `pollSCM('H/5 * * * *')`: This trigger runs the pipeline on every commit by polling the SCM (source code management) system. It is set to run every 5 minutes (`H/5`) to check for new commits.
 
 2. `cron('0 22 * * *')`: Runs nightly at 10pm.
+
+
+### Read commit messages for build configuration
+To read commit messages to determine the flags for various stages in the example provided, you can modify the Jenkins Pipeline script to extract and parse the commit messages. Here's an updated example that demonstrates how to achieve this:
+
+```groovy
+def pipelines = [
+    [
+        jiraProjectKey: 'project1',
+        jiraReleaseStatus: 'Deployment Pending',
+        gitRepositoryUrl: 'https://git_repo_1.git'
+    ],
+    [
+        jiraProjectKey: 'project2',
+        jiraReleaseStatus: 'Ready for Deployment',
+        gitRepositoryUrl: 'https://git_repo_2.git'
+    ]
+]
+
+pipeline {
+    agent any
+
+    triggers {
+        pollSCM('H/5 * * * *')  // Run on every commit (every 5 minutes)
+        cron('0 22 * * *')     // Run nightly at 10 PM
+    }
+
+    stages {
+        stage('Retrieve Git Tag and Checkout') {
+            steps {
+                script {
+                    for (def pipeline in pipelines) {
+                        def jiraUrl = 'https://your_jira_url'  // Replace with your Jira URL
+                        def jiraApiUrl = "${jiraUrl}/rest/api/2/search"
+                        def jiraUsername = 'your_jira_username'
+                        def jiraApiToken = 'your_jira_api_token'
+                        
+                        def jiraProjectKey = pipeline.jiraProjectKey
+                        def jiraReleaseStatus = pipeline.jiraReleaseStatus
+                        def gitRepositoryUrl = pipeline.gitRepositoryUrl
+                        
+                        // Make HTTP request to Jira API
+                        def response = httpRequest(
+                            authentication: "${jiraUsername}:${jiraApiToken}",
+                            url: jiraApiUrl,
+                            contentType: 'application/json',
+                            httpMode: 'POST',
+                            requestBody: """
+                            {
+                                "jql": "project = ${jiraProjectKey} AND status = '${jiraReleaseStatus}' ORDER BY created DESC",
+                                "maxResults": 1,
+                                "fields": ["fixVersions"]
+                            }
+                            """
+                        )
+                        
+                        // Parse Jira API response to extract Git tag
+                        def jsonSlurper = new groovy.json.JsonSlurper()
+                        def json = jsonSlurper.parseText(response.content)
+                        def fixVersions = json.issues[0].fields.fixVersions
+                        def gitTag = fixVersions[0].name
+                        
+                        echo "Pipeline: ${jiraProjectKey}"
+                        echo "Git tag: ${gitTag}"
+                        
+                        checkout([$class: 'GitSCM', branches: [[name: gitTag]], doGenerateSubmoduleConfigurations: false, extensions: [], submoduleCfg: [], userRemoteConfigs: [[url: gitRepositoryUrl]]])
+                    }
+                }
+            }
+        }
+        
+        stage('Build') {
+            steps {
+                script {
+                    def commitMessage = sh(returnStdout: true, script: 'git log --format=%B -n 1')
+                    
+                    if (commitMessage.contains("[build]")) {
+                        // Run build steps
+                        echo "Running build steps..."
+                    } else {
+                        echo "Skipping build..."
+                    }
+                }
+            }
+        }
+        
+        stage('Test') {
+            steps {
+                script {
+                    def commitMessage = sh(returnStdout: true, script: 'git log --format=%B -n 1')
+                    
+                    if (commitMessage.contains("[test]")) {
+                        // Run test steps
+                        echo "Running test steps..."
+                    } else {
+                        echo "Skipping test..."
+                    }
+                }
+            }
+        }
+        
+        stage('Scan') {
+            steps {
+                script {
+                    def commitMessage = sh(returnStdout: true, script: 'git log --format=%B
